@@ -45,6 +45,7 @@ const VERTICALS = [
   { value: 'BENGKEL', label: 'Bengkel Kendaraan' },
   { value: 'KONTER_HP', label: 'Konter & Servis HP' },
   { value: 'LAUNDRY', label: 'Laundry' },
+  { value: 'CUCI_MOBIL', label: 'Cuci Mobil' },
   { value: 'SALON', label: 'Salon & Barbershop' },
   { value: 'PERCETAKAN', label: 'Percetakan & Fotokopi' },
 ]
