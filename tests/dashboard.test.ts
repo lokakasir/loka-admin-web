@@ -40,3 +40,8 @@ test('short money keeps small values exact', () => {
   assert.equal(formatMoneyShort(1250000), 'Rp1,3 jt')
   assert.equal(formatMoneyShort(500), 'Rp500')
 })
+
+test('pendapatan bulanan dipisah menjadi baru, perpanjangan, dan lainnya', () => {
+  const [month] = monthlySeries([{ month: '2026-11', amount: 500, orders: 3, new_amount: 100, renewal_amount: 250 }], 1, new Date('2026-11-04T05:00:00Z'))
+  assert.deepEqual([month.new_amount, month.renewal_amount, month.other_amount], [100, 250, 150])
+})

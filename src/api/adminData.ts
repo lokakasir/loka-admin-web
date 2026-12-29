@@ -1,4 +1,5 @@
 import axios from '../lib/axios'
+import type { SubscriptionKind } from '../lib/paymentOrders'
 import type { PaginatedResponse, SingleResponse } from '../types'
 
 export interface DataParams {
@@ -113,6 +114,7 @@ export interface PaymentOrderParams {
   business_id?: string
   type?: string
   status?: string
+  kind?: string
   start_date?: string
   end_date?: string
 }
@@ -127,6 +129,8 @@ export interface PaymentOrderRow {
   provider: string
   is_prorata: boolean
   referral_discount: number
+  /** null untuk slot karyawan, yang tidak punya perpanjangan sendiri. */
+  subscription_kind?: SubscriptionKind | null
   outlet_name: string | null
   employee_name: string | null
   expired_at: string
@@ -138,6 +142,10 @@ export interface PaymentOrderSummary {
   paid_count: number
   paid_amount: number
   pending_count: number
+  /** Bagian lunas menurut riwayat pembayaran; opsional untuk service lama. */
+  new?: { orders: number; amount: number }
+  renewal?: { orders: number; amount: number }
+  upgrade?: { orders: number; amount: number }
 }
 export interface PaymentOrderData {
   orders: PaymentOrderRow[]

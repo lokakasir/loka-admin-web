@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { paymentOrderPlanLabel, paymentOrderStatus, paymentOrderTypeLabel } from '../src/lib/paymentOrders.ts'
+import { paymentOrderPlanLabel, paymentOrderStatus, paymentOrderTypeLabel, subscriptionKind } from '../src/lib/paymentOrders.ts'
 
 test('jenis tagihan add-on punya label sendiri', () => {
   assert.equal(paymentOrderTypeLabel('outlet_addon'), 'Tambah outlet')
@@ -22,4 +22,12 @@ test('rincian paket membaca kode plan tiap jenis', () => {
 test('status tidak dikenal tetap tampil apa adanya', () => {
   assert.equal(paymentOrderStatus('paid').label, 'Lunas')
   assert.equal(paymentOrderStatus('aneh').label, 'aneh')
+})
+
+test('langganan baru dan perpanjangan punya label berbeda', () => {
+  assert.equal(subscriptionKind('new', 'membership_upgrade')?.label, 'Langganan baru')
+  assert.equal(subscriptionKind('new', 'outlet_addon')?.label, 'Baru')
+  assert.equal(subscriptionKind('renewal', 'membership_upgrade')?.label, 'Perpanjangan')
+  assert.equal(subscriptionKind(null, 'user_addon'), undefined)
+  assert.equal(subscriptionKind(undefined, 'membership_upgrade'), undefined)
 })

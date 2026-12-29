@@ -112,9 +112,6 @@ export interface AdminStats {
   membership_breakdown: MembershipCount[]
   registrations_trend: RegistrationTrend[]
   // Opsional: service lama belum mengirimnya.
-  province_distribution?: RegionCount[]
-  top_cities?: RegionCount[]
-  unknown_region?: number
   /** Sebaran menurut lokasi IP pemakai. */
   geo_provinces?: RegionCount[]
   geo_cities?: RegionCount[]
@@ -131,7 +128,11 @@ export interface AdminGrowthStats {
   subscription_revenue_prev_30d: number
   subscription_orders_30d: number
   paying_businesses_30d: number
-  subscription_monthly: { month: string; amount: number; orders: number }[]
+  subscription_monthly: { month: string; amount: number; orders: number; new_amount?: number; renewal_amount?: number }[]
+  /** Pembayaran Pro saja; opsional sampai service 1.25.6 berjalan. */
+  new_subscriptions_30d?: { orders: number; amount: number }
+  renewals_30d?: { orders: number; amount: number }
+  upgrades_30d?: { orders: number; amount: number }
   trials_ended_30d: number
   trials_converted_30d: number
   pro_ended_30d: number

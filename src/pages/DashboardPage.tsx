@@ -7,15 +7,16 @@ import ProductOverview from '../components/products/ProductOverview'
 import { PRODUCT_MONITOR_LIVE } from '../lib/productMonitor'
 import type { RegionCount } from '../types'
 import {
-  AreaChart, Area, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  AreaChart, Area, BarChart, Bar, Legend, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
 } from 'recharts'
 import { AnalyticsHeader, AnalyticsState } from '../components/analytics/AnalyticsUI'
 import { Card, DeltaBadge, SectionLabel, StatCard } from '../components/ui/Card'
 import { useAnalytics } from '../hooks/useAnalytics'
 import { dailySeries, formatDeadline, formatHours, formatNumber, percentage } from '../lib/analytics'
 import { delta, formatMoneyShort, monthToDateRanges, monthlySeries, rate } from '../lib/dashboard'
-import { formatMoney } from '../lib/sales'
+import { formatMoney, wibDate } from '../lib/sales'
 import { planBucketLabel } from '../lib/membership'
+import { isOperating } from '../lib/businessActivity'
 import Modal from '../components/ui/Modal'
 import DetailLink from '../components/ui/DetailLink'
 import DetailModal from '../components/ui/DetailModal'
@@ -37,6 +38,10 @@ const fetchSalesThisMonth = () => getSales({ ...monthToDateRanges().current, lim
 const fetchSalesLastMonth = () => getSales({ ...monthToDateRanges().previous, limit: 1 })
 // Produk lain dimatikan: jangan panggil proxy monitor (sumbernya sudah tidak ada).
 const fetchProducts = () => (PRODUCT_MONITOR_LIVE ? getProductOverview() : Promise.resolve({ status: true, message: '', data: [] }))
+
+/** Rincian 30 hari di halaman Pembayaran untuk kartu langganan baru/perpanjangan. */
+const paymentsLink = (kind: string) =>
+  `/payments?period=custom&type=membership_upgrade&status=paid&kind=${kind}&start_date=${wibDate(new Date(Date.now() - 30 * 86_400_000))}&end_date=${wibDate()}`
 
 /** Teks pengganti saat service belum mengirim angka baru. */
 const NEEDS_SERVICE = 'Menunggu pembaruan service'
@@ -90,7 +95,6 @@ export default function DashboardPage() {
   const salesNow = useAnalytics(fetchSalesThisMonth)
   const salesPrev = useAnalytics(fetchSalesLastMonth)
   const productsQuery = useAnalytics(fetchProducts)
-  const [regionSource, setRegionSource] = useState<'ip' | 'profile'>('profile')
   const [showNotRenewed, setShowNotRenewed] = useState(false)
 
   const stats = statsQuery.data
@@ -125,7 +129,7 @@ export default function DashboardPage() {
   // Pemakaian: sama dengan definisi di halaman Aktivitas & Pemakaian.
   const usageRows = usage?.businesses ?? []
   const trxAvailable = usageRows.some((r) => r.trx_this_week != null)
-  const sellingBusinesses = usageRows.filter((r) => (r.trx_this_week ?? 0) > 0).length
+  const operatingBusinesses = usageRows.filter((r) => isOperating(r, 'week')).length
 
   const gmvNow = salesNow.data?.summary.total_sales
   const gmvPrev = salesPrev.data?.summary.total_sales
@@ -176,9 +180,9 @@ export default function DashboardPage() {
           />
           <StatCard
             to="/usage"
-            label="Bisnis berjualan · 7 hari"
-            value={usage ? (trxAvailable ? formatNumber(sellingBusinesses) : '—') : '—'}
-            detail={usage ? `${percentage(sellingBusinesses, usageRows.length)}% dari ${formatNumber(usageRows.length)} bisnis punya nota penjualan` : usageQuery.error ?? 'Memuat…'}
+            label="Bisnis beroperasi · 7 hari"
+            value={usage ? (trxAvailable ? formatNumber(operatingBusinesses) : '—') : '—'}
+            detail={usage ? `${percentage(operatingBusinesses, usageRows.length)}% dari ${formatNumber(usageRows.length)} bisnis punya nota, check-in, booking, atau sewa` : usageQuery.error ?? 'Memuat…'}
           />
           <StatCard
             to="/usage"
@@ -199,7 +203,7 @@ export default function DashboardPage() {
       {/* 3. Pertumbuhan */}
       <div className="space-y-3">
         <SectionLabel hint="30 hari terakhir">Pertumbuhan</SectionLabel>
-        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 min-[420px]:grid-cols-2 xl:grid-cols-3 gap-3">
           <StatCard
             label="MRR"
             value={growth?.mrr != null ? formatMoneyShort(growth.mrr) : '—'}
@@ -214,6 +218,20 @@ export default function DashboardPage() {
               ? `${formatNumber(growth.subscription_orders_30d)} pembayaran dari ${formatNumber(growth.paying_businesses_30d)} bisnis`
               : NEEDS_SERVICE}
             footer={growth && <DeltaBadge value={delta(growth.subscription_revenue_30d, growth.subscription_revenue_prev_30d)} />}
+          />
+          <StatCard
+            to={paymentsLink('new')}
+            label="Langganan baru"
+            value={formatNumber(growth?.new_subscriptions_30d?.orders)}
+            detail={growth?.new_subscriptions_30d ? `${formatMoney(growth.new_subscriptions_30d.amount)} · pembayaran Pro pertama` : NEEDS_SERVICE}
+          />
+          <StatCard
+            to={paymentsLink('renewal')}
+            label="Perpanjangan"
+            value={formatNumber(growth?.renewals_30d?.orders)}
+            detail={growth?.renewals_30d
+              ? `${formatMoney(growth.renewals_30d.amount)}${growth.upgrades_30d?.orders ? ` · ditambah ${formatNumber(growth.upgrades_30d.orders)} ganti paket` : ''}`
+              : NEEDS_SERVICE}
           />
           <StatCard
             label="Konversi trial → Pro"
@@ -332,18 +350,21 @@ export default function DashboardPage() {
         <Card
           className="lg:col-span-2"
           title="Pendapatan langganan · 6 bulan"
-          description={growth ? 'Pembayaran paket & add-on outlet yang lunas, per bulan kalender WIB' : NEEDS_SERVICE}
+          description={growth ? 'Pembayaran lunas per bulan kalender WIB: langganan baru, perpanjangan, serta ganti paket dan add-on' : NEEDS_SERVICE}
         >
           {growth ? (
-            <ResponsiveContainer width="100%" height={240}>
+            <ResponsiveContainer width="100%" height={320}>
               <BarChart data={monthly} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap="32%">
                 <CartesianGrid strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="label" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} tickMargin={8} />
                 <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} width={76} tickFormatter={(v) => formatMoneyShort(Number(v))} />
                 <Tooltip
-                  formatter={(value, _name, item) => [`${formatMoney(Number(value))} · ${formatNumber(item.payload.orders)} pembayaran`, 'Pendapatan']}
+                  formatter={(value, name) => [formatMoney(Number(value)), name]}
                 />
-                <Bar dataKey="amount" fill="#0d5df3" radius={[6, 6, 0, 0]} />
+                <Legend itemSorter={null} iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, paddingTop: 8 }} />
+                {growth.new_subscriptions_30d && <Bar dataKey="new_amount" name="Langganan baru" stackId="pendapatan" fill="var(--color-indigo-600)" />}
+                {growth.new_subscriptions_30d && <Bar dataKey="renewal_amount" name="Perpanjangan" stackId="pendapatan" fill="var(--color-indigo-300)" />}
+                <Bar dataKey="other_amount" name={growth.new_subscriptions_30d ? 'Ganti paket & add-on' : 'Semua pembayaran'} stackId="pendapatan" fill="var(--color-slate-400)" />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -353,11 +374,12 @@ export default function DashboardPage() {
           )}
         </Card>
 
-        <Card title="Rincian per bulan" description="Nominal lunas dan jumlah pembayaran">
+        <Card title="Rincian per bulan" description="Nominal lunas, jumlah pembayaran, dan bagian langganan baru serta perpanjangan">
           {growth ? (
             <ul className="divide-y divide-slate-100">
               {[...monthly].reverse().map((m) => (
-                <li key={m.month} className="flex items-baseline justify-between gap-3 py-2.5 first:pt-0 last:pb-0 text-sm">
+                <li key={m.month} className="py-2.5 first:pt-0 last:pb-0 text-sm">
+                  <div className="flex items-baseline justify-between gap-3">
                   <span className="text-slate-600">
                     {new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', month: 'long', year: 'numeric' }).format(new Date(`${m.month}-01T00:00:00Z`))}
                   </span>
@@ -365,6 +387,8 @@ export default function DashboardPage() {
                     <span className="font-medium text-slate-900">{formatMoney(m.amount)}</span>
                     <span className="ml-2 text-xs text-slate-400">{formatNumber(m.orders)}×</span>
                   </span>
+                  </div>
+                  {m.amount > 0 && growth.new_subscriptions_30d && <p className="mt-0.5 text-xs text-slate-500 tabular-nums">Baru {formatMoneyShort(m.new_amount)} · perpanjangan {formatMoneyShort(m.renewal_amount)}</p>}
                 </li>
               ))}
             </ul>
@@ -375,48 +399,19 @@ export default function DashboardPage() {
       </div>
 
       {/* 5. Sebaran wilayah */}
-      {(stats.province_distribution != null || stats.geo_provinces != null) && (
+      {stats.geo_provinces != null && (
         <div className="space-y-3">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <SectionLabel>Sebaran bisnis</SectionLabel>
-            <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5 text-xs">
-              {([['ip', 'Lokasi pemakaian (IP)'], ['profile', 'Profil bisnis']] as const).map(([key, label]) => (
-                <button
-                  aria-pressed={regionSource === key}
-                  key={key}
-                  type="button"
-                  onClick={() => setRegionSource(key)}
-                  className={`px-3 py-1.5 rounded-md ${regionSource === key ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+          <SectionLabel hint="Menurut lokasi pemakaian (IP)">Sebaran bisnis</SectionLabel>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <RegionList title="Per provinsi" rows={stats.geo_provinces ?? []} total={stats.total_businesses} />
+            <RegionList title="10 kota teratas" rows={stats.geo_cities ?? []} total={stats.total_businesses} />
           </div>
-          {regionSource === 'ip' ? (
-            <>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <RegionList title="Per provinsi" rows={stats.geo_provinces ?? []} total={stats.total_businesses} />
-                <RegionList title="10 kota teratas" rows={stats.geo_cities ?? []} total={stats.total_businesses} />
-              </div>
-              <p className="text-xs text-slate-400">
-                Warna tua = bisnis berstatus diaktifkan. Persentase dari seluruh bisnis. {formatNumber(stats.geo_located)} dari {stats.total_businesses} bisnis sudah terdeteksi
-                lokasinya{stats.geo_abroad ? ` (${stats.geo_abroad} di luar Indonesia)` : ''}; terisi otomatis saat aplikasi dipakai.
-                IP seluler sering terbaca di kota gateway operator, jadi kota kurang tepat dibanding provinsi.
-                Data lokasi IP: DB-IP.com.
-              </p>
-            </>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-                <RegionList title="Per provinsi" rows={stats.province_distribution ?? []} total={stats.total_businesses} />
-                <RegionList title="10 kota/kabupaten teratas" rows={stats.top_cities ?? []} total={stats.total_businesses} />
-              </div>
-              <p className="text-xs text-slate-400">
-                Warna tua = bisnis berstatus diaktifkan. Persentase dari seluruh bisnis. {formatNumber(stats.unknown_region)} dari {stats.total_businesses} bisnis belum mengisi wilayah.
-              </p>
-            </>
-          )}
+          <p className="text-xs text-slate-400">
+            Warna tua = bisnis berstatus diaktifkan. Persentase dari seluruh bisnis. {formatNumber(stats.geo_located)} dari {stats.total_businesses} bisnis sudah terdeteksi
+            lokasinya{stats.geo_abroad ? ` (${stats.geo_abroad} di luar Indonesia)` : ''}; terisi otomatis saat aplikasi dipakai.
+            IP seluler sering terbaca di kota gateway operator, jadi kota kurang tepat dibanding provinsi.
+            Data lokasi IP: DB-IP.com.
+          </p>
         </div>
       )}
 

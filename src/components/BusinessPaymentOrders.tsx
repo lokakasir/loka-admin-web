@@ -4,7 +4,7 @@ import { id as localeId } from 'date-fns/locale'
 import { getBusinessPaymentOrders, reconcilePaymentOrder } from '../api/admin'
 import type { AdminPaymentOrder } from '../api/admin'
 import Badge from './ui/Badge'
-import { paymentOrderPlanLabel, paymentOrderStatus, paymentOrderTypeLabel } from '../lib/paymentOrders'
+import { paymentOrderPlanLabel, paymentOrderStatus, paymentOrderTypeLabel, subscriptionKind } from '../lib/paymentOrders'
 import { confirmDialog } from '../lib/confirm'
 
 const money = (amount: number) => `Rp${amount.toLocaleString('id-ID')}`
@@ -68,6 +68,7 @@ export default function BusinessPaymentOrders({ businessId, onSettled }: { busin
             {orders.map((o) => {
               const badge = paymentOrderStatus(o.status)
               const result = results[o.id]
+              const kind = subscriptionKind(o.subscription_kind, o.type)
               return (
                 <li key={o.id} className="py-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
@@ -76,6 +77,7 @@ export default function BusinessPaymentOrders({ businessId, onSettled }: { busin
                       <span className="text-sm text-slate-500">{paymentOrderPlanLabel(o.type, o.plan)}</span>
                       <span className="text-sm text-slate-600">{money(o.amount)}</span>
                       <Badge variant={badge.variant}>{badge.label}</Badge>
+                      {kind && <Badge variant={kind.variant}>{kind.label}</Badge>}
                       {o.is_prorata && <Badge variant="info">Prorata</Badge>}
                     </div>
                     <p className="text-xs text-slate-400 mt-0.5 break-all">

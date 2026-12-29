@@ -48,3 +48,18 @@ export const PAYMENT_ORDER_STATUSES: { value: PaymentOrderStatus; label: string;
 export function paymentOrderStatus(status: string) {
   return PAYMENT_ORDER_STATUSES.find((s) => s.value === status) ?? { value: status, label: status, variant: 'neutral' as const }
 }
+
+/** `new` pembayaran pertama, `renewal` perpanjangan, `upgrade` pindah paket di tengah masa aktif. */
+export type SubscriptionKind = 'new' | 'renewal' | 'upgrade'
+
+export const SUBSCRIPTION_KINDS: { value: SubscriptionKind; label: string; variant: 'info' | 'neutral' }[] = [
+  { value: 'new', label: 'Langganan baru', variant: 'info' },
+  { value: 'renewal', label: 'Perpanjangan', variant: 'neutral' },
+  { value: 'upgrade', label: 'Ganti paket', variant: 'neutral' },
+]
+
+/** Label baru/perpanjangan sebuah tagihan; add-on pertama cukup disebut "Baru". */
+export function subscriptionKind(kind: string | null | undefined, type: string) {
+  const found = SUBSCRIPTION_KINDS.find((k) => k.value === kind)
+  return found && found.value === 'new' && type !== 'membership_upgrade' ? { ...found, label: 'Baru' } : found
+}

@@ -1,4 +1,5 @@
-import type { PaymentOrderStatus, PaymentOrderType } from '../lib/paymentOrders'
+import type { PaymentOrderStatus, PaymentOrderType, SubscriptionKind } from '../lib/paymentOrders'
+import type { ActivityKind, BusinessOperations } from '../lib/businessActivity'
 import axios from '../lib/axios'
 import type { AdminBusiness, AdminBusinessType, AdminBusinessVertical, AdminMembership, AdminPasswordReset, AdminStats, AdminTransactionResetPreview, AdminTransactionResetResult, PaginatedResponse, SingleResponse } from '../types'
 
@@ -34,6 +35,18 @@ export interface BusinessActiveUsers {
   /** Paket berlaku: trial | pro | pro-yearly | pro-3year; `free` = tanpa langganan berlaku. */
   plan?: string
   created_at?: string | null
+  /** Di bawah ini opsional: service sebelum 1.25.6 belum mengirimnya. */
+  business_type_name?: string
+  business_vertical_name?: string
+  activity_kind?: ActivityKind
+  operations?: BusinessOperations
+  sales_amount_today?: number
+  sales_amount_this_week?: number
+  active_members?: number
+  outlet_count?: number
+  /** Nota, check-in, booking, atau sesi sewa terakhir; beda dari last_seen_at (aplikasi dibuka). */
+  last_operation_at?: string | null
+  plan_ends_at?: string | null
 }
 
 export interface UsageDailyPoint {
@@ -48,6 +61,8 @@ export interface ActiveUsersStats {
   hours_today: number
   hours_this_week: number
   daily_trend: UsageDailyPoint[]
+  /** Jumlah usaha yang beroperasi per tanggal WIB, 14 hari. */
+  operating_trend?: { date: string; businesses: number }[]
   api_calls_today?: number
   api_calls_this_week?: number
   businesses: BusinessActiveUsers[]
@@ -257,6 +272,7 @@ export interface AdminPaymentOrder {
   amount: number
   status: PaymentOrderStatus
   is_prorata: boolean
+  subscription_kind?: SubscriptionKind
   expired_at: string
   paid_at: string | null
   created_at: string

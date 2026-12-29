@@ -30,3 +30,10 @@ export function dailySeries<T extends { date: string }>(points: T[] | null | und
     return { date, label: new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(day), value: values.get(date) ?? 0 }
   })
 }
+/** Titik per tanggal kalender yang sudah lengkap dari server, tanpa pergeseran zona. */
+export const calendarSeries = <T extends { date: string }>(points: T[] | null | undefined, read: (point: T) => number) =>
+  (points ?? []).map(point => ({
+    date: point.date,
+    label: new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', day: 'numeric', month: 'short' }).format(new Date(`${point.date}T00:00:00Z`)),
+    value: read(point),
+  }))

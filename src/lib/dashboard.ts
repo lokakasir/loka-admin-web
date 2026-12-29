@@ -33,7 +33,7 @@ export function monthToDateRanges(now = new Date()) {
 
 /** Isi bulan kosong dengan nol untuk `months` bulan WIB terakhir (YYYY-MM). */
 export function monthlySeries(
-  points: { month: string; amount: number; orders: number }[] | null | undefined,
+  points: { month: string; amount: number; orders: number; new_amount?: number; renewal_amount?: number }[] | null | undefined,
   months: number,
   now = new Date(),
 ) {
@@ -48,6 +48,9 @@ export function monthlySeries(
       label: new Intl.DateTimeFormat('id-ID', { timeZone: 'UTC', month: 'short' }).format(date),
       amount: point?.amount ?? 0,
       orders: point?.orders ?? 0,
+      new_amount: point?.new_amount ?? 0,
+      renewal_amount: point?.renewal_amount ?? 0,
+      other_amount: Math.max(0, (point?.amount ?? 0) - (point?.new_amount ?? 0) - (point?.renewal_amount ?? 0)),
     }
   })
 }
